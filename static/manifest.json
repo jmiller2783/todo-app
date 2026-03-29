@@ -1,0 +1,17 @@
+{
+  "name": "My To-Do List",
+  "short_name": "To-Do",
+  "description": "A simple to-do list app with categories, priorities, and due dates.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#f0f2f5",
+  "theme_color": "#5b6af0",
+  "icons": [
+    {
+      "src": "/static/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

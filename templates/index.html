@@ -1,0 +1,641 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>To-Do List</title>
+
+  <!-- PWA: makes the app installable on phones and desktops -->
+  <link rel="manifest" href="/static/manifest.json">
+  <meta name="theme-color" content="#5b6af0">
+  <link rel="apple-touch-icon" href="/static/icon.svg">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="To-Do">
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background: #f0f2f5;
+      display: flex;
+      justify-content: center;
+      padding: 40px 16px;
+      min-height: 100vh;
+    }
+
+    .app {
+      background: white;
+      border-radius: 12px;
+      box-shadow: 0 2px 12px rgba(0,0,0,0.1);
+      padding: 32px;
+      width: 100%;
+      max-width: 560px;
+      height: fit-content;
+    }
+
+    h1 { font-size: 1.6rem; color: #1a1a2e; margin-bottom: 20px; }
+
+    /* ── Toolbar: search + filter ── */
+    .toolbar {
+      display: flex;
+      gap: 10px;
+      align-items: center;
+      margin-bottom: 18px;
+    }
+
+    .toolbar input[type="search"] {
+      flex: 1;
+      padding: 8px 12px;
+      font-size: 0.9rem;
+      border: 1.5px solid #ddd;
+      border-radius: 8px;
+      outline: none;
+      transition: border-color 0.2s;
+    }
+    .toolbar input[type="search"]:focus { border-color: #5b6af0; }
+
+    .filter-pills { display: flex; gap: 4px; }
+
+    .filter-pill {
+      padding: 6px 12px;
+      font-size: 0.8rem;
+      border-radius: 20px;
+      border: 1.5px solid #ddd;
+      background: white;
+      color: #777;
+      cursor: pointer;
+      transition: all 0.15s;
+      white-space: nowrap;
+    }
+    .filter-pill:hover { border-color: #5b6af0; color: #5b6af0; }
+    .filter-pill.active { background: #5b6af0; border-color: #5b6af0; color: white; }
+
+    /* ── Category tabs ── */
+    .category-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-bottom: 18px;
+      align-items: center;
+    }
+
+    .tab {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      padding: 5px 12px;
+      border-radius: 20px;
+      border: 1.5px solid #ddd;
+      background: white;
+      font-size: 0.875rem;
+      cursor: pointer;
+      color: #555;
+      transition: all 0.15s;
+      white-space: nowrap;
+    }
+    .tab:hover { border-color: #5b6af0; color: #5b6af0; }
+    .tab.active { background: #5b6af0; border-color: #5b6af0; color: white; }
+    .tab .tab-delete { font-size: 1rem; opacity: 0.6; transition: opacity 0.15s; }
+    .tab .tab-delete:hover { opacity: 1; }
+
+    .tab-add-btn {
+      padding: 5px 10px;
+      border-radius: 20px;
+      border: 1.5px dashed #ccc;
+      background: white;
+      font-size: 0.875rem;
+      color: #aaa;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+    .tab-add-btn:hover { border-color: #5b6af0; color: #5b6af0; }
+
+    .new-cat-row { display: none; gap: 6px; margin-bottom: 14px; }
+    .new-cat-row.visible { display: flex; }
+    .new-cat-row input {
+      flex: 1; padding: 7px 12px; font-size: 0.9rem;
+      border: 1.5px solid #5b6af0; border-radius: 8px; outline: none;
+    }
+    .new-cat-row button { padding: 7px 14px; font-size: 0.875rem; border-radius: 8px; border: none; cursor: pointer; }
+    .new-cat-row .confirm-btn { background: #5b6af0; color: white; }
+    .new-cat-row .cancel-btn  { background: #f0f0f0; color: #555; }
+
+    /* ── Add task form ── */
+    .add-task-form { margin-bottom: 20px; }
+
+    .input-row {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 8px;
+    }
+    .input-row input[type="text"] {
+      flex: 1; padding: 10px 14px; font-size: 1rem;
+      border: 1.5px solid #ddd; border-radius: 8px; outline: none; transition: border-color 0.2s;
+    }
+    .input-row input[type="text"]:focus { border-color: #5b6af0; }
+
+    button#add-btn {
+      padding: 10px 18px; font-size: 1rem; background: #5b6af0; color: white;
+      border: none; border-radius: 8px; cursor: pointer; transition: background 0.2s; white-space: nowrap;
+    }
+    button#add-btn:hover { background: #4453d6; }
+
+    .input-row-2 {
+      display: flex;
+      gap: 8px;
+    }
+    .input-row-2 select,
+    .input-row-2 input[type="date"] {
+      flex: 1;
+      padding: 7px 10px;
+      font-size: 0.875rem;
+      border: 1.5px solid #ddd;
+      border-radius: 8px;
+      outline: none;
+      background: white;
+      color: #555;
+      cursor: pointer;
+      transition: border-color 0.2s;
+      min-width: 0;
+    }
+    .input-row-2 select:focus,
+    .input-row-2 input[type="date"]:focus { border-color: #5b6af0; }
+
+    /* ── Task list ── */
+    .category-group { margin-bottom: 20px; }
+    .category-group:last-child { margin-bottom: 0; }
+
+    .group-label {
+      font-size: 0.75rem; font-weight: 600; text-transform: uppercase;
+      letter-spacing: 0.06em; color: #aaa; margin-bottom: 6px; padding: 0 4px;
+    }
+
+    ul { list-style: none; }
+
+    li {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 9px 6px;
+      border-bottom: 1px solid #f0f0f0;
+      transition: background 0.15s, opacity 0.15s;
+      cursor: default;
+    }
+    li:last-child { border-bottom: none; }
+    li:hover { background: #fafafa; border-radius: 6px; }
+
+    /* Drag states */
+    li.dragging { opacity: 0.4; }
+    li.drop-above { border-top: 2px solid #5b6af0; }
+    li.drop-below { border-bottom: 2px solid #5b6af0; }
+
+    .drag-handle {
+      color: #ccc;
+      cursor: grab;
+      font-size: 1.1rem;
+      user-select: none;
+      flex-shrink: 0;
+      padding: 0 2px;
+    }
+    .drag-handle:active { cursor: grabbing; }
+    li:hover .drag-handle { color: #aaa; }
+
+    li input[type="checkbox"] {
+      width: 17px; height: 17px; cursor: pointer;
+      accent-color: #5b6af0; flex-shrink: 0;
+    }
+
+    .task-text { flex: 1; font-size: 0.95rem; color: #333; }
+    li.done .task-text { text-decoration: line-through; color: #bbb; }
+
+    /* Priority badge */
+    .priority-badge {
+      font-size: 0.7rem;
+      font-weight: 600;
+      padding: 2px 7px;
+      border-radius: 10px;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      flex-shrink: 0;
+    }
+    .priority-badge.high   { background: #fdecea; color: #c0392b; }
+    .priority-badge.medium { background: #fef6e4; color: #d68910; }
+    .priority-badge.low    { background: #f0f0f0; color: #888; }
+
+    /* Due date badge */
+    .due-badge {
+      font-size: 0.75rem;
+      color: #aaa;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+    .due-badge.overdue  { color: #e74c3c; font-weight: 600; }
+    .due-badge.due-soon { color: #e67e22; font-weight: 600; }
+
+    button.delete-btn {
+      background: none; border: none; color: #ddd; font-size: 1.2rem;
+      cursor: pointer; line-height: 1; padding: 2px 4px;
+      border-radius: 4px; transition: color 0.15s; flex-shrink: 0;
+    }
+    button.delete-btn:hover { color: #e74c3c; }
+
+    .empty { color: #bbb; font-size: 0.95rem; text-align: center; padding: 24px 0; }
+  </style>
+</head>
+<body>
+<div class="app">
+  <h1>My To-Do List</h1>
+
+  <!-- Search + status filter -->
+  <div class="toolbar">
+    <input type="search" id="search-input" placeholder="Search tasks..." />
+    <div class="filter-pills">
+      <button class="filter-pill active" data-filter="all">All</button>
+      <button class="filter-pill" data-filter="pending">Pending</button>
+      <button class="filter-pill" data-filter="done">Done</button>
+    </div>
+  </div>
+
+  <!-- Category tabs -->
+  <div class="category-bar" id="category-bar"></div>
+
+  <!-- New category inline input -->
+  <div class="new-cat-row" id="new-cat-row">
+    <input type="text" id="cat-input" placeholder="Category name..." />
+    <button class="confirm-btn" id="cat-confirm">Add</button>
+    <button class="cancel-btn"  id="cat-cancel">Cancel</button>
+  </div>
+
+  <!-- Add task form -->
+  <div class="add-task-form">
+    <div class="input-row">
+      <input type="text" id="task-input" placeholder="Add a new task..." />
+      <button id="add-btn">Add</button>
+    </div>
+    <div class="input-row-2">
+      <select id="cat-select"></select>
+      <select id="priority-select">
+        <option value="low">Low priority</option>
+        <option value="medium" selected>Medium priority</option>
+        <option value="high">High priority</option>
+      </select>
+      <input type="date" id="due-date-input" title="Due date (optional)" />
+    </div>
+  </div>
+
+  <div id="task-container"></div>
+  <p class="empty" id="empty-msg">No tasks here. Add one above!</p>
+</div>
+
+<script>
+  // ── State ───────────────────────────────────────────────────────────────────
+  let categories  = [];
+  let tasks       = [];
+  let activeTab   = 'All';   // 'All' or a category id (number)
+  let filterStatus = 'all';  // 'all' | 'pending' | 'done'
+  let searchQuery  = '';
+
+  // Drag state
+  let dragTaskId  = null;
+  let dragCatId   = null;
+
+  // ── API ─────────────────────────────────────────────────────────────────────
+  async function api(method, path, body) {
+    const res = await fetch(path, {
+      method,
+      headers: body ? { 'Content-Type': 'application/json' } : {},
+      body: body ? JSON.stringify(body) : undefined,
+    });
+    if (!res.ok) throw new Error(await res.text());
+    return res.json();
+  }
+
+  // ── Load ────────────────────────────────────────────────────────────────────
+  async function loadAll() {
+    [categories, tasks] = await Promise.all([
+      api('GET', '/api/categories'),
+      api('GET', '/api/tasks'),
+    ]);
+    render();
+  }
+
+  // ── Render ──────────────────────────────────────────────────────────────────
+  function render() {
+    renderTabs();
+    renderCatSelect();
+    renderTasks();
+  }
+
+  function renderTabs() {
+    const bar = document.getElementById('category-bar');
+    bar.innerHTML = '';
+
+    const allTab = document.createElement('button');
+    allTab.className = 'tab' + (activeTab === 'All' ? ' active' : '');
+    allTab.textContent = 'All';
+    allTab.addEventListener('click', () => { activeTab = 'All'; render(); });
+    bar.appendChild(allTab);
+
+    categories.forEach(cat => {
+      const tab = document.createElement('button');
+      tab.className = 'tab' + (activeTab === cat.id ? ' active' : '');
+      tab.appendChild(document.createTextNode(cat.name));
+      tab.addEventListener('click', () => { activeTab = cat.id; render(); });
+
+      const del = document.createElement('span');
+      del.className = 'tab-delete';
+      del.textContent = ' ×';
+      del.title = `Delete "${cat.name}"`;
+      del.addEventListener('click', e => { e.stopPropagation(); deleteCategory(cat); });
+      tab.appendChild(del);
+      bar.appendChild(tab);
+    });
+
+    const addCatBtn = document.createElement('button');
+    addCatBtn.className = 'tab-add-btn';
+    addCatBtn.textContent = '+ New';
+    addCatBtn.addEventListener('click', showNewCatInput);
+    bar.appendChild(addCatBtn);
+  }
+
+  function renderCatSelect() {
+    const select = document.getElementById('cat-select');
+    select.innerHTML = '';
+    categories.forEach(cat => {
+      const opt = document.createElement('option');
+      opt.value = cat.id;
+      opt.textContent = cat.name;
+      if (activeTab !== 'All' && cat.id === activeTab) opt.selected = true;
+      select.appendChild(opt);
+    });
+  }
+
+  // Filter tasks based on current search + status + active tab
+  function getVisibleTasks(catId) {
+    return tasks.filter(t => {
+      if (t.category_id !== catId) return false;
+      if (filterStatus === 'pending' && t.done)  return false;
+      if (filterStatus === 'done'    && !t.done) return false;
+      if (searchQuery) {
+        const q = searchQuery.toLowerCase();
+        if (!t.text.toLowerCase().includes(q)) return false;
+      }
+      return true;
+    });
+  }
+
+  function renderTasks() {
+    const container = document.getElementById('task-container');
+    const emptyMsg  = document.getElementById('empty-msg');
+    container.innerHTML = '';
+
+    const visibleCats = activeTab === 'All'
+      ? categories
+      : categories.filter(c => c.id === activeTab);
+
+    let totalVisible = 0;
+
+    visibleCats.forEach(cat => {
+      const catTasks = getVisibleTasks(cat.id);
+      if (catTasks.length === 0) return;
+      totalVisible += catTasks.length;
+
+      const group = document.createElement('div');
+      group.className = 'category-group';
+
+      if (activeTab === 'All') {
+        const label = document.createElement('div');
+        label.className = 'group-label';
+        label.textContent = cat.name;
+        group.appendChild(label);
+      }
+
+      const ul = document.createElement('ul');
+      catTasks.forEach(task => ul.appendChild(makeTaskEl(task)));
+      group.appendChild(ul);
+      container.appendChild(group);
+    });
+
+    emptyMsg.style.display = totalVisible === 0 ? 'block' : 'none';
+  }
+
+  // ── Task element ─────────────────────────────────────────────────────────────
+  function makeTaskEl(task) {
+    const li = document.createElement('li');
+    li.dataset.taskId = task.id;
+    li.dataset.catId  = task.category_id;
+    if (task.done) li.classList.add('done');
+
+    // Drag handle
+    const handle = document.createElement('span');
+    handle.className = 'drag-handle';
+    handle.textContent = '⠿';
+    handle.title = 'Drag to reorder';
+
+    // Make the whole li draggable; initiate drag only from handle feel
+    li.draggable = true;
+    li.addEventListener('dragstart', e => {
+      dragTaskId = task.id;
+      dragCatId  = task.category_id;
+      li.classList.add('dragging');
+      e.dataTransfer.effectAllowed = 'move';
+    });
+    li.addEventListener('dragend', () => {
+      li.classList.remove('dragging');
+      document.querySelectorAll('.drop-above, .drop-below').forEach(el => {
+        el.classList.remove('drop-above', 'drop-below');
+      });
+    });
+    li.addEventListener('dragover', e => {
+      e.preventDefault();
+      if (dragCatId !== task.category_id) return; // no cross-category drops
+      const rect = li.getBoundingClientRect();
+      const before = e.clientY < rect.top + rect.height / 2;
+      document.querySelectorAll('.drop-above, .drop-below').forEach(el => {
+        el.classList.remove('drop-above', 'drop-below');
+      });
+      li.classList.add(before ? 'drop-above' : 'drop-below');
+    });
+    li.addEventListener('drop', e => {
+      e.preventDefault();
+      li.classList.remove('drop-above', 'drop-below');
+      if (dragCatId !== task.category_id || dragTaskId === task.id) return;
+
+      const rect  = li.getBoundingClientRect();
+      const before = e.clientY < rect.top + rect.height / 2;
+
+      // Reorder tasks array for this category
+      const catTasks  = tasks.filter(t => t.category_id === task.category_id);
+      const srcIdx    = catTasks.findIndex(t => t.id === dragTaskId);
+      const tgtIdx    = catTasks.findIndex(t => t.id === task.id);
+      const [dragged] = catTasks.splice(srcIdx, 1);
+      const insertAt  = before ? tgtIdx : tgtIdx + (srcIdx < tgtIdx ? 0 : 1);
+      catTasks.splice(Math.max(0, insertAt > catTasks.length ? catTasks.length : insertAt - (srcIdx < tgtIdx && before ? 0 : 0)), 0, dragged);
+
+      // Rebuild global tasks array preserving other categories
+      tasks = [
+        ...tasks.filter(t => t.category_id !== task.category_id),
+        ...catTasks,
+      ];
+
+      renderTasks();
+      api('POST', '/api/tasks/reorder', { order: catTasks.map(t => t.id) });
+    });
+
+    // Checkbox
+    const checkbox = document.createElement('input');
+    checkbox.type = 'checkbox';
+    checkbox.checked = !!task.done;
+    checkbox.addEventListener('change', async () => {
+      await api('PATCH', `/api/tasks/${task.id}`, { done: checkbox.checked });
+      task.done = checkbox.checked ? 1 : 0;
+      li.classList.toggle('done', !!task.done);
+      if (filterStatus !== 'all') renderTasks();
+    });
+
+    // Text
+    const span = document.createElement('span');
+    span.className = 'task-text';
+    span.textContent = task.text;
+
+    // Priority badge
+    const priorityBadge = document.createElement('span');
+    priorityBadge.className = `priority-badge ${task.priority}`;
+    priorityBadge.textContent = task.priority.charAt(0).toUpperCase() + task.priority.slice(1);
+
+    // Due date badge
+    const dueBadge = document.createElement('span');
+    if (task.due_date) {
+      const [y, m, d] = task.due_date.split('-').map(Number);
+      const due   = new Date(y, m - 1, d);
+      const today = new Date(); today.setHours(0, 0, 0, 0);
+      const tomorrow = new Date(today); tomorrow.setDate(today.getDate() + 1);
+
+      dueBadge.className = 'due-badge';
+      if (!task.done && due < today) {
+        dueBadge.classList.add('overdue');
+        dueBadge.textContent = 'Overdue ' + formatDate(due);
+      } else if (!task.done && due < tomorrow) {
+        dueBadge.classList.add('due-soon');
+        dueBadge.textContent = 'Due today';
+      } else {
+        dueBadge.textContent = formatDate(due);
+      }
+    }
+
+    // Delete button
+    const deleteBtn = document.createElement('button');
+    deleteBtn.className = 'delete-btn';
+    deleteBtn.textContent = '×';
+    deleteBtn.title = 'Remove task';
+    deleteBtn.addEventListener('click', async () => {
+      await api('DELETE', `/api/tasks/${task.id}`);
+      tasks = tasks.filter(t => t.id !== task.id);
+      renderTasks();
+    });
+
+    li.append(handle, checkbox, span, priorityBadge);
+    if (task.due_date) li.appendChild(dueBadge);
+    li.appendChild(deleteBtn);
+    return li;
+  }
+
+  function formatDate(date) {
+    return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+  }
+
+  // ── Category management ──────────────────────────────────────────────────────
+  function showNewCatInput() {
+    document.getElementById('new-cat-row').classList.add('visible');
+    document.getElementById('cat-input').focus();
+  }
+  function hideNewCatInput() {
+    document.getElementById('new-cat-row').classList.remove('visible');
+    document.getElementById('cat-input').value = '';
+  }
+
+  async function addCategory(name) {
+    name = name.trim();
+    if (!name) return;
+    const cat = await api('POST', '/api/categories', { name });
+    categories.push(cat);
+    activeTab = cat.id;
+    hideNewCatInput();
+    render();
+  }
+
+  async function deleteCategory(cat) {
+    const count = tasks.filter(t => t.category_id === cat.id).length;
+    const msg = count > 0
+      ? `Delete "${cat.name}" and its ${count} task${count > 1 ? 's' : ''}?`
+      : `Delete the "${cat.name}" category?`;
+    if (!confirm(msg)) return;
+
+    await api('DELETE', `/api/categories/${cat.id}`);
+    tasks      = tasks.filter(t => t.category_id !== cat.id);
+    categories = categories.filter(c => c.id !== cat.id);
+    if (activeTab === cat.id) activeTab = 'All';
+    render();
+  }
+
+  // ── Add task ─────────────────────────────────────────────────────────────────
+  async function addTask() {
+    const text        = document.getElementById('task-input').value.trim();
+    const category_id = parseInt(document.getElementById('cat-select').value);
+    const priority    = document.getElementById('priority-select').value;
+    const due_date    = document.getElementById('due-date-input').value || null;
+    if (!text) return;
+
+    const task = await api('POST', '/api/tasks', { text, category_id, priority, due_date });
+    const cat  = categories.find(c => c.id === category_id);
+    task.category_name = cat ? cat.name : '';
+    tasks.push(task);
+
+    document.getElementById('task-input').value = '';
+    document.getElementById('due-date-input').value = '';
+    document.getElementById('priority-select').value = 'medium';
+    document.getElementById('task-input').focus();
+    renderTasks();
+  }
+
+  // ── Event listeners ──────────────────────────────────────────────────────────
+  document.getElementById('add-btn').addEventListener('click', addTask);
+  document.getElementById('task-input').addEventListener('keydown', e => {
+    if (e.key === 'Enter') addTask();
+  });
+
+  document.getElementById('cat-confirm').addEventListener('click', () =>
+    addCategory(document.getElementById('cat-input').value));
+  document.getElementById('cat-cancel').addEventListener('click', hideNewCatInput);
+  document.getElementById('cat-input').addEventListener('keydown', e => {
+    if (e.key === 'Enter')  addCategory(document.getElementById('cat-input').value);
+    if (e.key === 'Escape') hideNewCatInput();
+  });
+
+  // Search
+  document.getElementById('search-input').addEventListener('input', e => {
+    searchQuery = e.target.value;
+    renderTasks();
+  });
+
+  // Status filter pills
+  document.querySelectorAll('.filter-pill').forEach(btn => {
+    btn.addEventListener('click', () => {
+      filterStatus = btn.dataset.filter;
+      document.querySelectorAll('.filter-pill').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      renderTasks();
+    });
+  });
+
+  // ── Init ─────────────────────────────────────────────────────────────────────
+  loadAll();
+
+  // Register service worker for PWA / offline support
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.register('/static/sw.js');
+  }
+</script>
+</body>
+</html>
